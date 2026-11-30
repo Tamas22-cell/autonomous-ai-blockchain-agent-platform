@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -36,6 +36,7 @@ jobs:
       AGENT_API_KEY: ci-test-key
       OPENAI_API_KEY: ci-placeholder
       OPENAI_MODEL: gpt-5-mini
+      PYTHONPATH: .
 
     steps:
       - name: Checkout
