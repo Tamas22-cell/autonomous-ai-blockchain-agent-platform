@@ -56,7 +56,7 @@ def blockchain_status():
 
 from fastapi import HTTPException
 from web3 import Web3
-from backend.app.blockchain.authorization import get_owner, is_authorized
+from backend.app.blockchain.authorization import get_network_info, get_owner, is_authorized
 
 @app.get("/api/v1/blockchain/authorization/{address}")
 def check_agent_authorization(address: str):
@@ -67,12 +67,12 @@ def check_agent_authorization(address: str):
         )
 
     try:
+        network = get_network_info()
         return {
-            "network": "Anvil",
-            "chain_id": 31337,
+            **network,
             "address": address,
             "owner": get_owner(),
-            "authorized": is_authorized(address)
+            "authorized": is_authorized(address),
         }
     except Exception:
         raise HTTPException(
