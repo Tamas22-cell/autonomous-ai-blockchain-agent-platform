@@ -1,0 +1,37 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://agent:agentpass@postgres:5432/agentdb
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8002:8001"
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    image: postgres:16
+    container_name: agent-postgres-compose
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: agentpass
+      POSTGRES_DB: agentdb
+    ports:
+      - "5435:5432"
+    volumes:
+      - agent_postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: agent-redis
+    ports:
+      - "6380:6379"
+
+volumes:
+  agent_postgres_data:
