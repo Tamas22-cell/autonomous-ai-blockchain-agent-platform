@@ -1,9 +1,13 @@
 ﻿from fastapi import HTTPException
 
 from backend.app.core.database import SessionLocal
+from backend.app.core.redis import redis_client
 from backend.app.models.execution import Execution
 from backend.app.security.audit import audit_event
 from backend.app.security.policy_engine import evaluate_policy
+
+RATE_LIMIT = 60
+RATE_WINDOW_SECONDS = 60
 
 
 def _persist_execution(
@@ -34,7 +38,37 @@ def _persist_execution(
         session.close()
 
 
+def _enforce_rate_limit(
+    agent_address: str,
+    action: str,
+) -> None:
+    key = f"rate:{agent_address}:{action}"
+
+    try:
+        current = redis_client.incr(key)
+
+        if current == 1:
+            redis_client.expire(key, RATE_WINDOW_SECONDS)
+
+        if current > RATE_LIMIT:
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit exceeded",
+            )
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Rate limiter unavailable",
+        )
+
+
 def enforce_policy(agent_address: str, action: str):
+    _enforce_rate_limit(agent_address, action)
+
     decision = evaluate_policy(agent_address, action)
 
     allowed = decision.get("allowed") is True
