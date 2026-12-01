@@ -6,6 +6,7 @@ from backend.app.agents.multi_agent import run_multi_agent
 from backend.app.agents.research_agent import research_agent
 from backend.app.blockchain.authorization import get_network_info, get_owner, is_authorized
 from backend.app.blockchain.engine import network_status
+from backend.app.core.observability import readiness_status, request_logging_middleware
 from backend.app.core.redis import redis_health
 from backend.app.security.authentication import authenticate_agent
 from backend.app.security.gateway import enforce_policy
@@ -16,6 +17,8 @@ app = FastAPI(
     version="1.0.0",
     description="Cloud-native AI and blockchain infrastructure",
 )
+
+app.middleware("http")(request_logging_middleware)
 
 
 class ResearchRequest(BaseModel):
@@ -44,6 +47,11 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
+
+@app.get("/health/ready")
+def health_ready():
+    return readiness_status()
 
 
 @app.get("/health/redis")
