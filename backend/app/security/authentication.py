@@ -4,7 +4,7 @@ import secrets
 from dotenv import load_dotenv
 from fastapi import HTTPException, Security
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from backend.app.core.database import SessionLocal
 from backend.app.models.agent import Agent
@@ -28,7 +28,7 @@ def _get_active_agent(address: str) -> str:
     try:
         agent = session.scalar(
             select(Agent).where(
-                Agent.address == address
+                func.lower(Agent.address) == address.lower()
             )
         )
 
