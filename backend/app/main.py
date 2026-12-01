@@ -70,6 +70,11 @@ def health_ready():
     return readiness_status()
 
 
+@app.get("/api/v1/system/readiness")
+def api_readiness():
+    return readiness_status()
+
+
 @app.get("/health/redis")
 def health_redis():
     return redis_health()
