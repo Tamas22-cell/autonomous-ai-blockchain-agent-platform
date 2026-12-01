@@ -12,6 +12,7 @@ from backend.app.blockchain.engine import network_status
 from backend.app.core.observability import readiness_status, request_logging_middleware
 from backend.app.core.redis import redis_health
 from backend.app.security.authentication import authenticate_agent
+from backend.app.security.audit_reader import read_audit_events
 from backend.app.security.gateway import enforce_policy
 from backend.app.security.wallet_auth import issue_wallet_nonce, verify_wallet_signature
 
@@ -131,6 +132,11 @@ def check_agent_authorization(address: str):
             status_code=503,
             detail="Blockchain unavailable",
         )
+
+
+@app.get("/api/v1/audit/events")
+def audit_events(result: dict = Depends(read_audit_events)):
+    return result
 
 
 @app.post("/api/v1/security/evaluate")
