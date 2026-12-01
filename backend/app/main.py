@@ -1,4 +1,7 @@
+import os
+
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from web3 import Web3
 
@@ -16,6 +19,18 @@ app = FastAPI(
     title="Autonomous AI Blockchain Agent Platform",
     version="1.0.0",
     description="Cloud-native AI and blockchain infrastructure",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        os.getenv("FRONTEND_ORIGIN", "https://autonomous-ai-agent-dashboard.onrender.com"),
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Agent-API-Key", "Authorization"],
 )
 
 app.middleware("http")(request_logging_middleware)
