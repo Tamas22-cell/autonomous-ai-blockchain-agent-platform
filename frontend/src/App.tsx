@@ -84,7 +84,7 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     const [healthResult, networkResult] = await Promise.allSettled([
-      fetchJson<Readiness>("/health/ready"),
+      fetchJson<Readiness>("/api/v1/system/readiness"),
       fetchJson<ChainStatus>("/api/v1/blockchain/status"),
     ]);
     setReady(healthResult.status === "fulfilled"
