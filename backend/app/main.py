@@ -113,7 +113,19 @@ def execute_multi_agent(
 
 @app.get("/api/v1/blockchain/status")
 def blockchain_status():
-    return network_status()
+    infrastructure = readiness_status()
+    try:
+        blockchain = network_status()
+    except Exception:
+        return {
+            "network": "Ethereum Sepolia",
+            "connected": False,
+            "chain_id": 11155111,
+            "block_number": None,
+            "gas_price_gwei": None,
+            "infrastructure": infrastructure,
+        }
+    return {**blockchain, "infrastructure": infrastructure}
 
 
 @app.get("/api/v1/blockchain/authorization/{address}")
