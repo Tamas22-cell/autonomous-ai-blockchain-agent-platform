@@ -9,6 +9,8 @@ import {
 import { API_BASE, ApiError, fetchJson, runResearch, type ChainStatus, type Readiness } from "./api";
 
 type Page = "Overview" | "AI Agents" | "Blockchain" | "Security" | "Audit Logs";
+type AuditRecord = { event_id: string; timestamp: string; action: string; allowed: boolean; reason: string; entry_hash: string };
+type AuditPage = { total: number; limit: number; offset: number; events: AuditRecord[] };
 type LoadState<T> = { data: T | null; error: string | null; loading: boolean };
 const empty = <T,>(): LoadState<T> => ({ data: null, error: null, loading: true });
 const codeRepo = "https://github.com/Tamas22-cell/autonomous-ai-blockchain-agent-platform";
@@ -55,6 +57,30 @@ export default function App() {
   const [agentResult, setAgentResult] = useState<string | null>(null);
   const [agentError, setAgentError] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
+  const [auditKey, setAuditKey] = useState("");
+  const [auditPage, setAuditPage] = useState<AuditPage | null>(null);
+  const [auditOffset, setAuditOffset] = useState(0);
+  const [auditBusy, setAuditBusy] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [showAuditKey, setShowAuditKey] = useState(false);
+
+  async function fetchAudit(offset = 0) {
+    if (!auditKey) return;
+    setAuditBusy(true);
+    setAuditError(null);
+    try {
+      const result = await fetchJson<AuditPage>("/api/v1/audit/events?limit=20&offset=" + offset, {
+        headers: { "X-Agent-API-Key": auditKey },
+      });
+      setAuditPage(result);
+      setAuditOffset(offset);
+    } catch (error) {
+      setAuditPage(null);
+      setAuditError(error instanceof ApiError
+        ? "HTTP " + error.status + " — check your audit credentials."
+        : "Unable to load audit events. Check connectivity and CORS.");
+    } finally { setAuditBusy(false); }
+  }
 
   const refresh = useCallback(async () => {
     const [healthResult, networkResult] = await Promise.allSettled([
@@ -196,9 +222,25 @@ export default function App() {
           </section></>}
         {page === "Audit Logs" && <>
           <div className="page-heading"><div className="eyebrow">TRACEABILITY</div><h1>Audit Logs<span className="blue-period">.</span></h1><p>Execution trail and immutable hash-chain verification.</p></div>
-          <section className="panel roomy"><SectionHeading title="Audit trail" description="PostgreSQL audit records and hash-chained events"/>
-            <div className="empty-output larger"><LockKeyhole size={34}/><strong>Audit API not exposed yet</strong><span>Audit records exist in the backend. A protected, paginated endpoint is required to safely display real records here.</span>
-              <a className="secondary-btn" href={codeRepo+"/tree/main/backend/app/security"} target="_blank" rel="noopener noreferrer">View backend audit implementation <ExternalLink size={15}/></a></div></section>
+          <section className="panel roomy"><SectionHeading title="Audit trail" description="Authenticated, paginated records from PostgreSQL"/>
+            <form className="audit-toolbar" onSubmit={(event) => {event.preventDefault();void fetchAudit(0);}}>
+              <div><label htmlFor="audit-key">Agent API key</label><div className="password-wrap">
+                <input id="audit-key" type={showAuditKey?"text":"password"} value={auditKey} onChange={(event)=>setAuditKey(event.target.value)} placeholder="Enter X-Agent-API-Key" autoComplete="off"/>
+                <button type="button" onClick={()=>setShowAuditKey(!showAuditKey)}>{showAuditKey?"Hide":"Show"}</button>
+              </div></div>
+              <button type="submit" className="primary-btn" disabled={!auditKey||auditBusy}>{auditBusy?"Loading...":"Load audit events"}<RefreshCw size={15}/></button>
+            </form>
+            {auditError && <div className="result-error"><CircleAlert size={18}/>{auditError}</div>}
+            {auditPage ? <><div className="audit-meta">{auditPage.total} records · Showing {auditPage.events.length} at offset {auditOffset}</div>
+              {auditPage.events.length===0 ? <div className="empty-output"><TerminalSquare size={30}/><strong>No audit events yet</strong><span>Events will appear after security-gateway evaluations.</span></div> :
+                <div className="audit-list">{auditPage.events.map(event => <div className="audit-entry" key={event.event_id}>
+                  <span className={"audit-status " + (event.allowed?"allowed":"blocked")}>{event.allowed?"Allowed":"Blocked"}</span>
+                  <div className="audit-content"><strong>{event.action}</strong><span>{event.reason}</span><small>{new Date(event.timestamp).toLocaleString()} · Hash {event.entry_hash.slice(0,12)}…</small></div>
+                </div>)}</div>}
+              <div className="audit-pagination"><button type="button" className="secondary-btn" disabled={auditBusy||auditOffset===0} onClick={()=>void fetchAudit(Math.max(0,auditOffset-20))}>Previous</button>
+              <button type="button" className="secondary-btn" disabled={auditBusy||auditOffset+20>=auditPage.total} onClick={()=>void fetchAudit(auditOffset+20)}>Next page <ArrowRight size={14}/></button></div>
+            </> : !auditError && <div className="empty-output"><LockKeyhole size={34}/><strong>Protected audit records</strong><span>Enter your agent key to load real audit events. Credentials remain in this browser session's memory.</span></div>}
+          </section>
         </>}
         <footer className="footer"><span>© 2026 AXIOM Agent Platform</span><span>Cloud infrastructure: Render <ArrowDownRight size={13}/> API v1.0</span><a href={codeRepo} target="_blank" rel="noopener noreferrer"><Code2 size={15}/> Source code</a></footer>
       </div>
