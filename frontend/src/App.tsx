@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Blocks, BookOpen,
-  CheckCircle2, ChevronDown, CircleAlert, CircleDot, Clock3, Cloud,
+  ChevronDown, CircleAlert, CircleDot, Clock3, Cloud,
   Code2, Cpu, Database, ExternalLink, Fingerprint, GitBranch, Github,
   LayoutDashboard, LockKeyhole, Menu, Play, Radio, RefreshCw, Search,
   Server, Settings2, Shield, ShieldCheck, TerminalSquare, Wallet, X, Zap
