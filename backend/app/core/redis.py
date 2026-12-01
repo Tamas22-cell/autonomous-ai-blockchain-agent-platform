@@ -1,4 +1,4 @@
-﻿import os
+import os
 
 from dotenv import load_dotenv
 from redis import Redis
@@ -18,5 +18,4 @@ redis_client = Redis.from_url(
 def redis_health() -> dict:
     return {
         "connected": bool(redis_client.ping()),
-        "url": REDIS_URL,
     }
