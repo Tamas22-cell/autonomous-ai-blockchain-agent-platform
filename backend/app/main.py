@@ -9,7 +9,6 @@ from backend.app.blockchain.engine import network_status
 from backend.app.core.redis import redis_health
 from backend.app.security.authentication import authenticate_agent
 from backend.app.security.gateway import enforce_policy
-from backend.app.security.policy_engine import evaluate_policy
 from backend.app.security.wallet_auth import issue_wallet_nonce, verify_wallet_signature
 
 app = FastAPI(
@@ -112,8 +111,17 @@ def check_agent_authorization(address: str):
 
 
 @app.post("/api/v1/security/evaluate")
-def security_evaluate(request: PolicyRequest):
-    return evaluate_policy(
-        request.agent_address,
+def security_evaluate(
+    request: PolicyRequest,
+    authenticated_address: str = Depends(authenticate_agent),
+):
+    if request.agent_address.lower() != authenticated_address.lower():
+        raise HTTPException(
+            status_code=403,
+            detail="Agent address mismatch",
+        )
+
+    return enforce_policy(
+        authenticated_address,
         request.action,
     )
