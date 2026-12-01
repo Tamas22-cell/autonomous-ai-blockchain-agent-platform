@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: autonomous-ai-blockchain-agent-api
+    runtime: python
+    region: frankfurt
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m alembic upgrade head && uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/ready
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.3
+      - key: APP_ENV
+        value: production
+      - key: OPENAI_MODEL
+        value: gpt-5-mini
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: AGENT_API_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: autonomous-ai-blockchain-agent-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: autonomous-ai-blockchain-agent-redis
+          property: connectionString
+      - key: CHAIN_ID
+        value: "11155111"
+      - key: ETH_RPC_URL
+        value: https://ethereum-sepolia-rpc.publicnode.com
+
+  - type: keyvalue
+    name: autonomous-ai-blockchain-agent-redis
+    region: frankfurt
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: autonomous-ai-blockchain-agent-db
+    region: frankfurt
+    plan: free
+    databaseName: agentdb
+    user: agent
+    ipAllowList: []
