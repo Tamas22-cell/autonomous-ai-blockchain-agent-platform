@@ -1,252 +1,123 @@
 # Autonomous AI Blockchain Agent Platform
 
-Cloud-native platform for controlled AI-agent execution with blockchain authorization, policy enforcement, audit logging, PostgreSQL persistence, Redis rate limiting, Docker, and CI.
+**FastAPI · React / TypeScript · AI agents · Ethereum / Foundry · PostgreSQL · Redis · Docker · GitHub Actions · Render**
 
-## Current status
+A cloud-hosted prototype for **controlled AI-agent execution** with policy enforcement, blockchain authorization, and auditable execution. Financial execution actions are **denied by default**; the platform is not an autonomous trading or transaction-signing system.
 
-The project currently includes:
+> **Current milestone (2026-12-01):** Backend and frontend deployed; GitHub CI green at last verification. Local Anvil smart contract authorization verified. **Sepolia contract deployment and end-to-end cloud agent execution remain pending.** Full details: [Project status](docs/PROJECT_STATUS.md).
 
-- FastAPI backend
-- OpenAI-powered research agent
-- Multi-agent workflow
-- API-key authentication
-- PostgreSQL-backed agent registry
-- PostgreSQL-backed policy engine
-- On-chain agent authorization
-- Fail-closed security decisions
-- Redis rate limiting
-- Tamper-evident audit logging
-- Execution persistence
-- Foundry smart contracts and tests
-- Alembic database migrations
-- Docker Compose stack
-- GitHub Actions CI
+## Live applications
 
-Financial execution actions are intentionally blocked by policy. The platform currently provides analysis/recommendation workflows and does not autonomously sign or execute financial transactions.
+| Component | Link |
+|---|---|
+| Dashboard | https://autonomous-ai-agent-dashboard.onrender.com |
+| Cloud API | https://autonomous-ai-blockchain-agent-api-emau.onrender.com |
+| Cloud Swagger | https://autonomous-ai-blockchain-agent-api-emau.onrender.com/docs |
+| Health | https://autonomous-ai-blockchain-agent-api-emau.onrender.com/health/ready |
+| GitHub Actions | https://github.com/Tamas22-cell/autonomous-ai-blockchain-agent-platform/actions |
 
-## Architecture
+The dashboard displays infrastructure status from actual API responses. Agent calls may be denied until Sepolia on-chain authorization and agent registration are configured.
 
-```text
-Client
-  |
-  v
-FastAPI
-  |
-  +--> API-key authentication
-  |       |
-  |       +--> PostgreSQL agent registry
-  |
-  +--> Security gateway
-  |       |
-  |       +--> Redis rate limit
-  |       +--> PostgreSQL policy engine
-  |       +--> Blockchain authorization
-  |       +--> Audit log
-  |       +--> Execution persistence
-  |
-  +--> AI agents
-  |       |
-  |       +--> Research agent
-  |       +--> Multi-agent workflow
-  |
-  +--> Blockchain layer
-          |
-          +--> AgentAuthorization.sol
-          +--> Foundry / Anvil
-```
+## Implemented modules
 
-Detailed architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Backend:** FastAPI, structured request logging, health/readiness endpoints.
+- **AI:** Research Agent and multi-agent workflow implementations.
+- **Security:** `X-Agent-API-Key` or wallet-signature session auth, active-agent registration, deny-by-default policy engine, Redis rate limiting, on-chain authorization.
+- **Audit:** PostgreSQL events, authenticated paginated audit endpoint, hash-linked local development audit log.
+- **Blockchain:** `AgentAuthorization.sol`, Foundry builds and tests, Anvil local deployment; configurable RPC and chain ID.
+- **Infrastructure:** Alembic migrations, PostgreSQL, Redis, Docker Compose, GitHub Actions, Render.
+- **Frontend:** React + TypeScript + Tailwind dashboard (overview, agents, blockchain, security, audit logs).
 
-## Main API endpoints
+## API overview
 
-| Method | Endpoint | Purpose |
+| Method | Path | Purpose |
 |---|---|---|
-| GET | `/` | Platform status |
-| GET | `/health` | Backend health |
-| GET | `/health/redis` | Redis health |
-| POST | `/api/v1/agents/research` | Research agent |
-| POST | `/api/v1/agents/multi` | Multi-agent workflow |
-| GET | `/api/v1/blockchain/status` | Blockchain RPC status |
-| GET | `/api/v1/blockchain/authorization/{address}` | Agent authorization check |
-| POST | `/api/v1/security/evaluate` | Policy evaluation |
+| GET | `/health` | Liveness |
+| GET | `/health/ready` | Database and Redis readiness |
+| GET | `/api/v1/system/readiness` | Dashboard readiness |
+| GET | `/health/redis` | Redis check |
+| GET | `/api/v1/blockchain/status` | Network and infrastructure status |
+| GET | `/api/v1/blockchain/authorization/{address}` | Check agent authorization |
+| GET | `/api/v1/auth/nonce/{address}` | Create wallet-signature challenge |
+| POST | `/api/v1/auth/verify` | Verify signature / issue session |
+| POST | `/api/v1/agents/research` | Protected research workflow |
+| POST | `/api/v1/agents/multi` | Protected multi-agent workflow |
+| POST | `/api/v1/security/evaluate` | Protected policy evaluation |
+| GET | `/api/v1/audit/events` | Protected, paginated database audit events |
 
-Protected agent endpoints expect:
+Protected API-key requests send `X-Agent-API-Key`; wallet sessions use `Authorization: Bearer <token>`. Never commit or publish live credentials.
 
-```http
-X-Agent-API-Key: <your-key>
+Research request payload:
+
+```json
+{"query":"What is Ethereum blockchain?"}
 ```
 
-## Security model
+A correct payload alone does **not** bypass authentication, agent registration, or on-chain policy.
 
-The platform uses layered authorization:
+## Quick start (local)
 
-1. API key must be valid.
-2. Agent must exist in PostgreSQL and be active.
-3. Redis rate limit must allow the request.
-4. Requested action must exist as an active policy.
-5. Policy must allow the action.
-6. Agent must be authorized on-chain.
-7. Every decision is audited and persisted.
+Requirements: Python 3.14, Docker Compose, Foundry, Node.js 24.
 
-The policy engine defaults to deny when an action is unknown or a dependency cannot be verified.
-
-### Default policies
-
-Allowed:
-
-- `research`
-- `risk_analysis`
-- `read_blockchain`
-
-Blocked:
-
-- `transfer`
-- `swap`
-- `sign_transaction`
-- `deploy_contract`
-- `withdraw`
-
-## Local development
-
-### Requirements
-
-- Python 3.14
-- Docker / Docker Compose
-- Foundry
-- Git
-
-### Environment
-
-Create `.env` from `.env.example` and configure at minimum:
-
-```env
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5-mini
-AGENT_API_KEY=
-DATABASE_URL=
-REDIS_URL=
-ETH_RPC_URL=
-CONTRACT_ADDRESS=
-```
-
-Never commit `.env`, private keys, wallet secrets, or production credentials.
-
-### Docker stack
-
-```bash
-docker compose up --build
-```
-
-Current host ports:
-
-- Backend: `8002`
-- PostgreSQL: `5435`
-- Redis: `6380`
-
-Health checks:
-
-```text
-http://127.0.0.1:8002/health
-http://127.0.0.1:8002/health/redis
-```
-
-## Database
-
-Alembic manages the application schema.
-
-```bash
+```powershell
+Copy-Item .env.example .env
+docker compose up --build -d
 python -m alembic upgrade head
+python -m uvicorn backend.app.main:app --reload --port 8000
 ```
 
-Tables:
+Configure `.env` for your environment. Do **not** paste live credentials into issues, pull requests, or chat messages. The Docker Compose backend port may be different from a manually started Uvicorn instance; see `compose.yaml`.
 
-- `agents`
-- `policies`
-- `executions`
-- `audit_events`
+Frontend:
 
-The initial migration also seeds the default security policies.
-
-## Smart contracts
-
-The authorization contract is:
-
-```text
-contracts/src/AgentAuthorization.sol
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-Run Solidity tests:
+Use `frontend/.env.example` for the frontend API URL; **never** place secret API keys in `VITE_*` environment variables or browser-bundled source.
 
-```bash
+### Local smart contract
+
+```powershell
 cd contracts
+forge build
 forge test
 ```
 
-Build contract artifacts:
+The development chain is Anvil (`31337`); the previously tested contract address was `0x5FbDB2315678afecb367f032d93F642f64180aa3`. Anvil deployments are not persistent unless the local state is saved. The **cloud** backend uses Ethereum Sepolia (`11155111`) and has **no verified deployed authorization contract** yet.
 
-```bash
-forge build
-```
+See [Sepolia deployment runbook](docs/SEPOLIA_DEPLOY.md) before any testnet rollout.
 
-The current authorization adapter is configured for local Anvil development. The blockchain status engine already supports Ethereum Sepolia RPC checks, but Sepolia contract deployment and production authorization wiring are still pending.
+## Tests and CI
 
-## Tests
+- `pytest -q`: backend tests
+- `cd contracts && forge test`: Solidity tests
+- `cd frontend && npm run build`: frontend TypeScript check and Vite build
+- GitHub Actions runs PostgreSQL/Redis services, Alembic, Python tests, Foundry build, Docker build, and frontend build on commits.
 
-Python tests:
+**Passing CI ≠ production readiness.** The status document records outstanding integration/security checks.
 
-```bash
-pytest -q
-```
-
-CI currently performs:
-
-1. PostgreSQL service startup
-2. Redis service startup
-3. Python setup
-4. Foundry setup
-5. Solidity build
-6. Python dependency installation
-7. Alembic migration
-8. Pytest
-9. Docker image build
-
-## Repository structure
+## Repository map
 
 ```text
-backend/
-  app/
-    agents/
-    blockchain/
-    core/
-    models/
-    security/
-  tests/
-
-contracts/
-  src/
-  test/
-
-migrations/
-docs/
-.github/workflows/
-Dockerfile
+backend/         FastAPI, agents, security, blockchain integration
+backend/tests/   Python tests
+contracts/       Solidity and Foundry tests
+frontend/        React + TypeScript dashboard
+migrations/      Alembic schema
+docs/            Architecture, Sepolia, project status
+.github/workflows/ci.yml
+render.yaml
 compose.yaml
+Dockerfile
 ```
 
-## Roadmap
+## Security and project boundaries
 
-Next major milestones:
+Policies allow read-only analysis operations (`research`, `risk_analysis`, `read_blockchain`) and block `transfer`, `swap`, `sign_transaction`, `deploy_contract`, and `withdraw`. On-chain authorization is checked before protected agent execution.
 
-- Sepolia deployment of `AgentAuthorization.sol`
-- Environment-driven blockchain authorization adapter
-- Wallet-signature authentication with nonce/replay protection
-- Expanded integration tests
-- Frontend
-- Cloud deployment
-- Monitoring and observability
-- Production secret management
-- Security hardening
+The Render deployment uses a **shared Redis instance**; separate namespacing or dedicated Redis is recommended before production. Rotate exposed credentials before broader public use. Never upload `.env`, keystores, recovery phrases, real private keys, or cloud secrets.
 
-## Safety boundary
-
-This repository is designed around controlled agent execution. Financial transaction execution remains denied by default. Any future signing or transaction capability should require explicit authorization, isolated key management, strong replay protection, and separate production security review.
+Documentation: [Architecture](docs/ARCHITECTURE.md) · [Project status](docs/PROJECT_STATUS.md) · [Sepolia deployment](docs/SEPOLIA_DEPLOY.md).
