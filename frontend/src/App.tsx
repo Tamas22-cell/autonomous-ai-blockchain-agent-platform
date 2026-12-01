@@ -83,16 +83,14 @@ export default function App() {
   }
 
   const refresh = useCallback(async () => {
-    const [healthResult, networkResult] = await Promise.allSettled([
-      fetchJson<Readiness>("/api/v1/system/readiness"),
-      fetchJson<ChainStatus>("/api/v1/blockchain/status"),
-    ]);
-    setReady(healthResult.status === "fulfilled"
-      ? { data: healthResult.value, error: null, loading: false }
-      : { data: null, error: "Backend unavailable or browser CORS blocked", loading: false });
-    setChain(networkResult.status === "fulfilled"
-      ? { data: networkResult.value, error: null, loading: false }
-      : { data: null, error: "Network status unavailable", loading: false });
+    try {
+      const status = await fetchJson<ChainStatus>("/api/v1/blockchain/status");
+      setChain({ data: status, error: null, loading: false });
+      setReady({ data: status.infrastructure, error: null, loading: false });
+    } catch {
+      setChain({ data: null, error: "Network status unavailable", loading: false });
+      setReady({ data: null, error: "Backend status unavailable", loading: false });
+    }
     setRefreshed(new Date());
   }, []);
 
@@ -203,9 +201,9 @@ export default function App() {
           </div></>}
         {page === "Blockchain" && <>
           <div className="page-heading"><div className="eyebrow">ON-CHAIN INFRASTRUCTURE</div><h1>Blockchain<span className="blue-period">.</span></h1><p>Network health, RPC telemetry and smart contract deployment state.</p></div>
-          <div className="tile-grid three"><InfoTile title="Network" value={chain.data?.network??"UNAVAILABLE"} note="Configured: Ethereum Sepolia" icon={Blocks}/><InfoTile title="Chain ID" value={chain.data?String(chain.data.chain_id):"—"} note="Expected 11155111" icon={GitBranch} tone="purple"/><InfoTile title="Latest block" value={chain.data?chain.data.block_number.toLocaleString():"—"} note="RPC-provided block height" icon={ArrowUpRight} tone="green"/></div>
+          <div className="tile-grid three"><InfoTile title="Network" value={chain.data?.network??"UNAVAILABLE"} note="Configured: Ethereum Sepolia" icon={Blocks}/><InfoTile title="Chain ID" value={chain.data?String(chain.data.chain_id):"—"} note="Expected 11155111" icon={GitBranch} tone="purple"/><InfoTile title="Latest block" value={chain.data?(chain.data.block_number?.toLocaleString() ?? "—"):"—"} note="RPC-provided block height" icon={ArrowUpRight} tone="green"/></div>
           <div className="panel roomy"><SectionHeading title="Network details" description="Direct response from the blockchain status endpoint" right={<Indicator ok={network} label={network?"Connected":"Unavailable"}/>}/><div className="detail-grid">
-            <div><span>Gas price</span><strong>{chain.data?chain.data.gas_price_gwei.toFixed(3)+" Gwei":"—"}</strong></div>
+            <div><span>Gas price</span><strong>{chain.data?(chain.data.gas_price_gwei?.toFixed(3) ?? "—")+" Gwei":"—"}</strong></div>
             <div><span>Authorization contract</span><strong className="warn-text">Not deployed / not configured</strong></div>
             <div><span>Expected network</span><strong>Ethereum Sepolia</strong></div><div><span>Policy mode</span><strong>Fail closed</strong></div></div>
             {chain.error && <div className="warning-note"><CircleAlert size={18}/>{chain.error}</div>}
