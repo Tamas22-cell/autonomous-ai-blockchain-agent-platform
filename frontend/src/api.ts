@@ -10,8 +10,9 @@ export type ChainStatus = {
   network: string;
   connected: boolean;
   chain_id: number;
-  block_number: number;
-  gas_price_gwei: number;
+  block_number: number | null;
+  gas_price_gwei: number | null;
+  infrastructure: Readiness;
 };
 
 export class ApiError extends Error {
