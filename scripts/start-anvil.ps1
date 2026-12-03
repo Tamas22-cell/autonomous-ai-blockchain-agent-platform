@@ -112,7 +112,7 @@ Set-EnvValue "CONTRACT_ADDRESS" $contractAddress
 $authorized = & $castExe call $contractAddress "authorizedAgents(address)(bool)" $agent --rpc-url $rpcUrl 2>&1
 if ($LASTEXITCODE -ne 0) { throw "Could not check the development agent authorization: $($authorized -join ' ')" }
 if ("$authorized".Trim() -notmatch "^true$") {
-    $authOutput = & $castExe send $contractAddress "authorizeAgent(address)" $agent --rpc-url $rpcUrl --from $deployer --unlocked --broadcast 2>&1
+    $authOutput = & $castExe send $contractAddress "authorizeAgent(address)" $agent --rpc-url $rpcUrl --from $deployer --unlocked 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Agent authorization failed: $($authOutput -join [Environment]::NewLine)" }
 }
 
