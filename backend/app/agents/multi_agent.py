@@ -1,13 +1,25 @@
-﻿import os
-from dotenv import load_dotenv
-from openai import OpenAI
-from langgraph.graph import StateGraph, START, END
+import os
 from typing import TypedDict
+
+from dotenv import load_dotenv
+from langgraph.graph import END, START, StateGraph
+from openai import OpenAI
 
 load_dotenv()
 
 client = OpenAI(timeout=60.0, max_retries=0)
 MODEL = os.getenv("OPENAI_MODEL", "gpt-5-mini")
+
+CONTRACT_CONTEXT = """Authoritative source facts for this project's AgentAuthorization.sol:
+- The constructor sets owner to msg.sender.
+- authorizedAgents is a mapping from address to bool; its public getter exposes a value for a supplied address, not a full list.
+- authorizeAgent(address) is owner-only, rejects address(0), sets the mapping value to true, and emits AgentAuthorized.
+- revokeAgent(address) is owner-only, sets the mapping value to false, and emits AgentRevoked.
+- isAuthorized(address) returns the mapping value.
+- This contract does not implement ownership transfer/renunciation, multisig, roles, timelock, or on-chain enumeration.
+Use these as the implementation facts. Do not invent other functions or claim hypothetical limitations as facts. Label optional hardening ideas as recommendations.
+"""
+
 
 class AgentState(TypedDict, total=False):
     query: str
@@ -15,35 +27,65 @@ class AgentState(TypedDict, total=False):
     risk: str
     decision: str
 
-def ask_agent(role, prompt):
+
+def ask_agent(role: str, prompt: str) -> str:
     response = client.responses.create(
         model=MODEL,
         instructions=role,
         input=prompt,
-        max_output_tokens=1500
+        max_output_tokens=1500,
     )
     return response.output_text
 
+
 def research(state: AgentState):
-    return {"research": ask_agent(
-        "You are a blockchain research engineer.",
-        state["query"]
-    )}
+    return {
+        "research": ask_agent(
+            (
+                "You are a blockchain research engineer. Explain only what the "
+                "provided source facts support. Separate facts from assumptions "
+                "and recommendations. Never authorize transactions."
+            ),
+            f"{CONTRACT_CONTEXT}\nUser question:\n{state['query']}",
+        )
+    }
+
 
 def risk(state: AgentState):
-    return {"risk": ask_agent(
-        "You are a blockchain security and risk analyst.",
-        state["research"]
-    )}
+    return {
+        "risk": ask_agent(
+            (
+                "You are a blockchain security and risk analyst. Check the research "
+                "against the authoritative contract facts. Do not repeat unsupported "
+                "claims. Put hypothetical hardening ideas under recommendations."
+            ),
+            (
+                f"{CONTRACT_CONTEXT}\nUser question:\n{state['query']}"
+                f"\nResearch draft:\n{state['research']}"
+            ),
+        )
+    }
+
 
 def supervisor(state: AgentState):
-    return {"decision": ask_agent(
-        "Summarize findings and risks. Provide recommendations only. Never authorize transactions.",
-        state["research"] + "\n" + state["risk"]
-    )}
+    return {
+        "decision": ask_agent(
+            (
+                "Synthesize the findings and risks. Correct any claim that is not "
+                "supported by the supplied contract facts. Clearly separate "
+                "implemented behavior from optional recommendations. Never authorize "
+                "transactions."
+            ),
+            (
+                f"{CONTRACT_CONTEXT}\nUser question:\n{state['query']}"
+                f"\nResearch findings:\n{state['research']}"
+                f"\nRisk review:\n{state['risk']}"
+            ),
+        )
+    }
+
 
 graph = StateGraph(AgentState)
-
 graph.add_node("research", research)
 graph.add_node("risk", risk)
 graph.add_node("supervisor", supervisor)
@@ -54,6 +96,7 @@ graph.add_edge("risk", "supervisor")
 graph.add_edge("supervisor", END)
 
 multi_agent_engine = graph.compile()
+
 
 def run_multi_agent(query: str):
     return multi_agent_engine.invoke({"query": query})
