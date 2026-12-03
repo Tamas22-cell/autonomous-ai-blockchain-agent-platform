@@ -13,3 +13,4 @@ logs/
 
 contracts/cache/
 contracts/out/
+.local/anvil/
