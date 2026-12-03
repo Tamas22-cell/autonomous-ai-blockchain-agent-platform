@@ -80,7 +80,7 @@ $contractCode = ""
 if ($contractAddress -match "^0x[a-fA-F0-9]{40}$") {
     $contractCode = & $castExe code $contractAddress --rpc-url $rpcUrl 2>$null
 }
-if (-not $contractAddress -or $contractCode.Trim() -eq "0x" -or $LASTEXITCODE -ne 0) {
+if ($contractAddress -notmatch "^0x[a-fA-F0-9]{40}$" -or $contractCode.Trim() -eq "0x" -or $LASTEXITCODE -ne 0) {
     Push-Location (Join-Path $repoRoot "contracts")
     try {
         $deployOutput = & $forgeExe create .\src\AgentAuthorization.sol:AgentAuthorization --rpc-url $rpcUrl --from $deployer --unlocked --broadcast 2>&1
