@@ -86,7 +86,7 @@ forge build
 forge test
 ```
 
-The development chain is Anvil (`31337`). Start it from the repository root with `.scripts\start-anvil.ps1`; this saves local chain state under `.local/anvil/` and deploys/authorizes the development contract on the first run. Stop it with `.scripts\stop-anvil.ps1`. The state directory is ignored by Git. The **cloud** backend uses Ethereum Sepolia (`11155111`) and has **no verified deployed authorization contract** yet.
+The development chain is Anvil (`31337`). Start it from the repository root with `.\\scripts\\start-anvil.ps1`; this saves local chain state under `.local/anvil/` and deploys/authorizes the development contract on the first run. Stop it with `.\\scripts\\stop-anvil.ps1`. The state directory is ignored by Git. The **cloud** backend uses Ethereum Sepolia (`11155111`) and has **no verified deployed authorization contract** yet.
 
 See [Sepolia deployment runbook](docs/SEPOLIA_DEPLOY.md) before any testnet rollout.
 
