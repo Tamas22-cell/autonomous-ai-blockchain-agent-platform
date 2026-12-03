@@ -52,8 +52,20 @@ $anvilExe = Resolve-FoundryTool "anvil"
 $castExe = Resolve-FoundryTool "cast"
 $forgeExe = Resolve-FoundryTool "forge"
 
-$existingChain = & $castExe chain-id --rpc-url $rpcUrl 2>$null
-if ($LASTEXITCODE -eq 0 -and "$existingChain".Trim() -eq "31337") {
+function Get-LocalChainId {
+    try {
+        $rpcBody = '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}'
+        $rpcResult = Invoke-RestMethod -Uri $rpcUrl -Method Post -ContentType "application/json" -Body $rpcBody -TimeoutSec 1
+        if ($rpcResult.result -match "^0x[0-9a-fA-F]+$") {
+            return [Convert]::ToInt32($rpcResult.result.Substring(2), 16)
+        }
+    } catch {
+        return 0
+    }
+    return 0
+}
+
+if ((Get-LocalChainId) -eq 31337) {
     throw "Anvil is already running on port 8545. Stop the current Anvil first, then run this script."
 }
 
@@ -64,8 +76,8 @@ $process.Id | Set-Content -Path $pidPath -NoNewline
 $ready = $false
 for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 1
-    $chainId = & $castExe chain-id --rpc-url $rpcUrl 2>$null
-    if ($LASTEXITCODE -eq 0 -and "$chainId".Trim() -eq "31337") {
+    $chainId = Get-LocalChainId
+    if ($chainId -eq 31337) {
         $ready = $true
         break
     }
