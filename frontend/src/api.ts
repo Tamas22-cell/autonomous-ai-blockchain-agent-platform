@@ -1,5 +1,8 @@
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL ||
-  "https://autonomous-ai-blockchain-agent-api-emau.onrender.com").replace(/\/$/, "");
+const defaultApiBase = import.meta.env.DEV
+  ? "http://127.0.0.1:8004"
+  : "https://autonomous-ai-blockchain-agent-api-emau.onrender.com";
+
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || defaultApiBase).replace(/\/$/, "");
 
 export type Readiness = {
   status: string;
