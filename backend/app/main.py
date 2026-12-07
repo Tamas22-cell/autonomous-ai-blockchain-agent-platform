@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from web3 import Web3
 
-from backend.app.agents.multi_agent import run_multi_agent
+from backend.app.agents.multi_agent import IncompleteAgentResponse, run_multi_agent
 from backend.app.agents.research_agent import research_agent
 from backend.app.blockchain.authorization import get_network_info, get_owner, is_authorized
 from backend.app.blockchain.engine import network_status
@@ -108,7 +108,13 @@ def execute_multi_agent(
     agent_address: str = Depends(authenticate_agent),
 ):
     enforce_policy(agent_address, "research")
-    return run_multi_agent(request.query)
+    try:
+        return run_multi_agent(request.query)
+    except IncompleteAgentResponse as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Multi-agent model response was incomplete",
+        ) from exc
 
 
 @app.get("/api/v1/blockchain/status")

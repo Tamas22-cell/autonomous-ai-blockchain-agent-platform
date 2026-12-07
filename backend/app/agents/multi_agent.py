@@ -21,6 +21,10 @@ Use these as the implementation facts. Do not invent other functions or claim hy
 """
 
 
+class IncompleteAgentResponse(RuntimeError):
+    """The model did not return a complete answer."""
+
+
 class AgentState(TypedDict, total=False):
     query: str
     research: str
@@ -29,13 +33,28 @@ class AgentState(TypedDict, total=False):
 
 
 def ask_agent(role: str, prompt: str) -> str:
-    response = client.responses.create(
-        model=MODEL,
-        instructions=role,
-        input=prompt,
-        max_output_tokens=1500,
+    instructions = (
+        f"{role} Keep the answer focused on the user's question and under "
+        "200 words. Finish every sentence and omit repeated background."
     )
-    return response.output_text
+    for token_budget in (3000, 6000):
+        response = client.responses.create(
+            model=MODEL,
+            instructions=instructions,
+            input=prompt,
+            max_output_tokens=token_budget,
+        )
+        if response.status == "completed" and response.output_text.strip():
+            return response.output_text
+
+        if (
+            response.status != "incomplete"
+            or response.incomplete_details is None
+            or response.incomplete_details.reason != "max_output_tokens"
+        ):
+            break
+
+    raise IncompleteAgentResponse("The model did not return a complete answer")
 
 
 def research(state: AgentState):
