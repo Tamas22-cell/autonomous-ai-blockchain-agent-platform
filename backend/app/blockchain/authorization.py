@@ -23,8 +23,7 @@ w3 = Web3(
     )
 )
 
-ROOT = Path(__file__).resolve().parents[3]
-ARTIFACT = ROOT / "contracts/out/AgentAuthorization.sol/AgentAuthorization.json"
+ARTIFACT = Path(__file__).with_name("agent_authorization_abi.json")
 
 
 def _network_name(chain_id: int) -> str:
@@ -38,11 +37,11 @@ def _network_name(chain_id: int) -> str:
 def _load_abi():
     if not ARTIFACT.exists():
         raise RuntimeError(
-            "Contract artifact missing. Run 'forge build' in contracts/."
+            "Bundled AgentAuthorization ABI is missing"
         )
 
     with ARTIFACT.open(encoding="utf-8") as file:
-        return json.load(file)["abi"]
+        return json.load(file)
 
 
 def _get_contract():
