@@ -10,6 +10,8 @@ import { API_BASE, ApiError, fetchJson, runResearch, type ChainStatus, type Read
 
 type Page = "Overview" | "AI Agents" | "Blockchain" | "Security" | "Audit Logs";
 type AuditRecord = { event_id: string; timestamp: string; action: string; allowed: boolean; reason: string; entry_hash: string };
+type ChainAuthorization = { authorized: boolean; contract_address: string };
+const testAgentAddress = "0x0000000000000000000000000000000000001234";
 type AuditPage = { total: number; limit: number; offset: number; events: AuditRecord[] };
 type LoadState<T> = { data: T | null; error: string | null; loading: boolean };
 const empty = <T,>(): LoadState<T> => ({ data: null, error: null, loading: true });
@@ -49,6 +51,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState<LoadState<Readiness>>(empty);
   const [chain, setChain] = useState<LoadState<ChainStatus>>(empty);
+  const [authorization, setAuthorization] = useState<LoadState<ChainAuthorization>>(empty);
   const [refreshed, setRefreshed] = useState<Date | null>(null);
   const [query, setQuery] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -91,6 +94,14 @@ export default function App() {
       setChain({ data: null, error: "Network status unavailable", loading: false });
       setReady({ data: null, error: "Backend status unavailable", loading: false });
     }
+    try {
+      const status = await fetchJson<ChainAuthorization>(
+        "/api/v1/blockchain/authorization/" + testAgentAddress,
+      );
+      setAuthorization({ data: status, error: null, loading: false });
+    } catch {
+      setAuthorization({ data: null, error: "Could not verify on-chain authorization.", loading: false });
+    }
     setRefreshed(new Date());
   }, []);
 
@@ -106,6 +117,12 @@ export default function App() {
   const network = chain.data?.connected === true ? true : chain.loading ? null : false;
   const localApi = API_BASE.includes("127.0.0.1") || API_BASE.includes("localhost");
   const isLocalAnvil = chain.data?.chain_id === 31337;
+  const authorized = authorization.data?.authorized ?? null;
+  const authorizationNote = authorization.loading
+    ? "Checking on-chain authorization…"
+    : authorization.error ?? (authorized
+      ? "Test agent authorized on-chain."
+      : "Test agent is not authorized on-chain.");
   const backendLocation = localApi ? "Local · 127.0.0.1:8004" : "Render · Frankfurt";
 
   async function submitAgent(event: React.FormEvent) {
@@ -182,7 +199,7 @@ export default function App() {
             <section className="panel agent-panel"><div className="panel-title"><div><h3>Agent operations</h3><span>Multi-agent orchestration</span></div><span className="soft-chip">2 AGENTS</span></div>
               <div className="agent-entry"><div className="agent-logo purple"><Search size={20}/></div><div><strong>Research Agent</strong><span>AI-powered analysis and insights</span></div><ArrowUpRight size={17}/></div>
               <div className="agent-entry"><div className="agent-logo cyan"><Cpu size={20}/></div><div><strong>Multi-Agent Supervisor</strong><span>Research → Risk → Supervisor</span></div><ArrowUpRight size={17}/></div>
-              <div className="warning-note"><CircleAlert size={18}/><span>{isLocalAnvil ? "Local Anvil is connected. Sepolia cloud deployment is a separate step." : "On-chain authorization has not been deployed to Sepolia. Agent calls may be denied by the security gateway."}</span></div>
+              {!authorization.loading && authorized !== true && <div className="warning-note"><CircleAlert size={18}/><span>{authorizationNote}</span></div>}
               <button className="panel-bottom-btn" onClick={()=>setPage("AI Agents")}>Open agent console <ArrowRight size={15}/></button>
             </section>
           </div>
@@ -195,7 +212,7 @@ export default function App() {
             <form onSubmit={submitAgent} className="agent-form"><label>Analysis prompt</label><textarea value={query} onChange={e=>setQuery(e.target.value)} minLength={3} maxLength={4000} placeholder="Research the impact of Ethereum L2 adoption on blockchain security..." rows={6}/>
               <label>Agent API key <span className="muted">(memory only, not saved)</span></label>
               <div className="password-wrap"><input type={showKey?"text":"password"} value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="Enter X-Agent-API-Key" autoComplete="off"/><button type="button" onClick={()=>setShowKey(!showKey)}>{showKey?"Hide":"Show"}</button></div>
-              <div className="warning-note"><LockKeyhole size={18}/><span>{isLocalAnvil ? "Local Anvil is active; requests still require an authorized agent." : "Agent calls can return 403 until an authorized Sepolia contract is configured. This interface cannot bypass that policy."}</span></div>
+              {!authorization.loading && authorized !== true && <div className="warning-note"><LockKeyhole size={18}/><span>{authorizationNote}</span></div>}
               <button className="primary-btn full" type="submit" disabled={busy||!apiKey||query.trim().length<3}>{busy?"Running...":multi?"Execute multi-agent":"Run research"}<ArrowRight size={16}/></button>
             </form></section>
             <section className="panel roomy"><div className="panel-title"><div><h3>Execution output</h3><span>Live response from API</span></div><TerminalSquare size={20}/></div>
@@ -207,7 +224,7 @@ export default function App() {
           <div className="tile-grid three"><InfoTile title="Network" value={chain.data?.network??"UNAVAILABLE"} note={chain.data ? "Chain ID " + chain.data.chain_id : "Network status unavailable"} icon={Blocks}/><InfoTile title="Chain ID" value={chain.data?String(chain.data.chain_id):"—"} note={isLocalAnvil ? "Local development chain" : "Expected 11155111"} icon={GitBranch} tone="purple"/><InfoTile title="Latest block" value={chain.data?(chain.data.block_number?.toLocaleString() ?? "—"):"—"} note="RPC-provided block height" icon={ArrowUpRight} tone="green"/></div>
           <div className="panel roomy"><SectionHeading title="Network details" description="Direct response from the blockchain status endpoint" right={<Indicator ok={network} label={network?"Connected":"Unavailable"}/>}/><div className="detail-grid">
             <div><span>Gas price</span><strong>{chain.data?(chain.data.gas_price_gwei?.toFixed(3) ?? "—")+" Gwei":"—"}</strong></div>
-            <div><span>Authorization contract</span><strong className="warn-text">{isLocalAnvil ? "Local contract · verify agent access" : "Not deployed / not configured"}</strong></div>
+            <div><span>Authorization contract</span><strong>{authorization.data?.contract_address ?? authorizationNote}</strong></div>
             <div><span>Expected network</span><strong>{isLocalAnvil ? "Anvil · 31337" : "Ethereum Sepolia"}</strong></div><div><span>Policy mode</span><strong>Fail closed</strong></div></div>
             {chain.error && <div className="warning-note"><CircleAlert size={18}/>{chain.error}</div>}
           </div></>}
@@ -218,7 +235,7 @@ export default function App() {
             <div className="security-list"><RowItem icon={Fingerprint} title="Ethereum wallet signature" detail="Nonce-based authentication · 5-minute challenge" state={true}/>
               <RowItem icon={Clock3} title="Session tokens" detail="Short-lived bearer session · 15 minutes" state={redis}/>
               <RowItem icon={Shield} title="Policy gateway" detail="Rate limit · execution audit · fail closed" state={true}/>
-              <RowItem icon={Wallet} title={isLocalAnvil ? "Local contract authorization" : "Sepolia contract authorization"} detail={isLocalAnvil ? "Check permission for the active agent address" : "Deployment required before permissioned agent execution"} state={isLocalAnvil ? null : false}/></div>
+              <RowItem icon={Wallet} title={isLocalAnvil ? "Local contract authorization" : "Sepolia contract authorization"} detail={authorizationNote} state={authorized}/></div>
             <div className="warning-note"><CircleAlert size={18}/>Wallets must be registered as active agents before login. No keys are stored in the browser.</div>
           </section></>}
         {page === "Audit Logs" && <>
