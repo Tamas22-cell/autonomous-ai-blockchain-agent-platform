@@ -1,55 +1,48 @@
 # Project Status / Állapot
 
-**Snapshot:** 2026-12-01 — first working platform version (MVP), with known limitations.
+**Snapshot: 2026-12-08 — cloud MVP, Neon migration and dashboard functional tests completed.** This is a testnet research platform, not a production financial execution system.
 
-## Published services
+## Deployment
 
-| Component | State | URL / details |
-|---|---|---|
-| FastAPI backend | Deployed on Render | https://autonomous-ai-blockchain-agent-api-emau.onrender.com |
-| Swagger/OpenAPI | Public documentation endpoint | https://autonomous-ai-blockchain-agent-api-emau.onrender.com/docs |
-| React + TypeScript frontend | Deployed on Render | https://autonomous-ai-agent-dashboard.onrender.com |
-| PostgreSQL | Connected through the cloud backend | Render managed database |
-| Redis | Connected through the cloud backend | **Shared** Render Key Value instance; separate namespacing recommended before production |
-| GitHub Actions | Last checked workflow green | Python tests, Foundry build, Docker image build, React TypeScript build |
+| Component | State |
+|---|---|
+| [FastAPI backend](https://autonomous-ai-blockchain-agent-api-emau.onrender.com) | Render LIVE; readiness HTTP 200 |
+| [AXIOM dashboard](https://autonomous-ai-agent-dashboard.onrender.com) | Render; all five dashboard views reviewed |
+| [Swagger](https://autonomous-ai-blockchain-agent-api-emau.onrender.com/docs) | Protected agent endpoint tested |
+| PostgreSQL | Neon PostgreSQL 18, EU, agentdb |
+| Redis | Shared Render Key Value; auth and rate-limit keys namespaced |
+| Ethereum | Sepolia, chain ID 11155111, RPC connected; authorization contract configured |
+| GitHub Actions | CI #70 passed at last verified code milestone; documentation commits require separate CI confirmation |
 
-## Functionality included in repository
+## Verified milestones
 
-- Research and multi-agent workflow implementations
-- API-key authentication and wallet-signature nonce/session authentication
-- PostgreSQL agent registry, policy checks and execution records
-- Redis-backed sessions and rate limiting
-- Audit events persisted to PostgreSQL, read via authenticated paginated endpoint
-- Hash-linked local JSONL audit log (not a globally immutable ledger; the local file alone is **not** a production-integrity guarantee)
-- Foundry `AgentAuthorization.sol` contract and Solidity tests
-- Network status, blockchain authorization, Swagger documentation and React dashboard
+- Local Anvil authorization and Sepolia contract deployment; owner and agent authorization calls checked.
+- Local wallet authentication: nonce issuance, signature verification, replay rejection and temporary test-wallet cleanup. Full live wallet-signature/replay test remains outstanding.
+- Readiness now returns HTTP 503 when degraded; Redis rate limiting uses an atomic Lua operation.
+- Solidity governance tests cover unauthorized revocation, reauthorization and error selectors.
+- Render PostgreSQL custom-format backup and Neon restore preserved agents, alembic_version, audit_events, executions and policies, including indexes, sequences and constraints.
+- Initial source/target row counts matched (1, 1, 3, 3, 8 respectively). One additional audit and one execution row written before final cutover were copied to Neon; sequences were synchronized.
+- The final Render deployment using the revised external DATABASE_URL configuration went LIVE; health checks returned HTTP 200.
+- Research Agent and Multi-Agent both returned successful responses after cutover. Direct Neon queries confirmed executions and audit_events each increased from 4 to 5 to 6.
+- Authenticated dashboard audit retrieval displayed all six records, with policy checks passed. Blockchain dashboard reported connected Sepolia RPC and fail-closed policy mode.
+- Security Center displayed configured controls as operational; this is not proof of comprehensive security testing.
 
-## Verified local development milestone
+## Deployment configuration
 
-The local Anvil chain (chain ID `31337`) ran with deployed contract:
+- Render Blueprint DATABASE_URL is externally managed (sync: false); commit c7a6d2a removes the old fromDatabase linkage.
+- Use the direct Neon TLS connection string, with options=-csearch_path%3Dpublic as a query parameter. No real connection string belongs in Git.
+- Blueprint auto-sync was paused during cutover. Legacy Render PostgreSQL is retained temporarily for rollback; do not delete it before final cleanup.
+- The local backup must remain outside the repository. Never commit database dumps, API keys, wallet keystores or .env files.
 
-`0x5FbDB2315678afecb367f032d93F642f64180aa3`
+## Outstanding work
 
-The development agent `0x0000000000000000000000000000000000001234` was authorized; both direct `cast call` and Python Web3 checks returned `true`. Local FastAPI authorization endpoint returned `authorized: true`. The local Redis check later returned HTTP 200 / `connected: true`.
+1. Revoke the legacy Render database temporary external IP access. Review retirement/backup retention before its free-instance expiration.
+2. Implement shared dashboard authentication/session management so the API key does not need to be re-entered between pages. Currently it is stored only in component memory; never bundle a live key in frontend code.
+3. Complete live wallet-signature/replay and negative authorization tests, restart/persistence tests, and audit hash-chain integrity verification.
+4. Shared Redis remains a single point of failure with eviction and no durable persistence; namespace isolation does not replace dedicated production infrastructure.
+5. API-key authentication maps to a fixed registered agent. Production identity management, contract ownership governance, and independent security review remain future work.
 
-**Important:** Anvil state is ephemeral unless deliberately persisted. The local deployment is **not** a Sepolia deployment, and Render cannot access localhost Anvil.
-
-## Not yet verified / limitations
-
-1. **Sepolia authorization contract has not been deployed/configured.** The cloud backend targets Sepolia; secure agent execution must remain fail-closed until on-chain authorization is available.
-2. **Research and multi-agent end-to-end execution in current cloud deployment are not verified.** A local Swagger test previously returned HTTP 401 before the user reported resolving API-key configuration. Do not equate an HTTP 200 health check with successful research execution.
-3. **Wallet onboarding, production audit integrity, and full cross-service integration/security test coverage** need work before a production-grade launch.
-4. **Redis resource is shared** with an unrelated project. Namespace all keys or provision a dedicated instance before production.
-5. The public Swagger interface documents the APIs. **Never** enter, store, paste, or commit live secrets in this repository.
-6. Development API-key auth identifies a fixed registered development agent address; do not treat it as production tenant identity management.
-7. Local files edited in VS Code (including `.env`) are **not automatically synchronized** into GitHub merely because files with the same names exist in this repository.
-
-## Safe next steps (future work, not part of this snapshot)
-
-- Deploy/verify contract on Sepolia **using test ETH and a dedicated secure Foundry keystore**, then configure Render's `CONTRACT_ADDRESS`.
-- Verify cloud agent execution + audit records with appropriate registered agent and authorized wallet.
-- Add a dedicated Redis namespace, more integration tests, and a production-grade authorization model.
-- Rotate any exposed API key **before** broader public use. No real private keys or seed phrases belong in the repository.
+The verified cloud MVP is usable for read-only research. Do not equate functional tests or green status indicators with production-grade financial security.
 
 ## Links
 
