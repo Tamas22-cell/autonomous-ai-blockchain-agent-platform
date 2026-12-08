@@ -11,6 +11,7 @@ from backend.app.core.database import SessionLocal
 from backend.app.core.redis import redis_client
 from backend.app.models.agent import Agent
 
+AUTH_KEY_PREFIX = "autonomous-ai-blockchain-agent:v1:auth"
 NONCE_TTL_SECONDS = 300
 SESSION_TTL_SECONDS = 900
 
@@ -44,12 +45,12 @@ def _get_active_agent(address: str) -> Agent:
 
 
 def _nonce_key(address: str) -> str:
-    return f"auth:nonce:{address.lower()}"
+    return f"{AUTH_KEY_PREFIX}:nonce:{address.lower()}"
 
 
 def _session_key(token: str) -> str:
     digest = hashlib.sha256(token.encode()).hexdigest()
-    return f"auth:session:{digest}"
+    return f"{AUTH_KEY_PREFIX}:session:{digest}"
 
 
 def build_wallet_message(address: str, nonce: str) -> str:
