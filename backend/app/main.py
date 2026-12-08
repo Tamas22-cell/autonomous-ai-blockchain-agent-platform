@@ -2,6 +2,7 @@ import os
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from web3 import Web3
 
@@ -67,7 +68,11 @@ def health():
 
 @app.get("/health/ready")
 def health_ready():
-    return readiness_status()
+    result = readiness_status()
+    return JSONResponse(
+        content=result,
+        status_code=200 if result["status"] == "ready" else 503,
+    )
 
 
 @app.get("/api/v1/system/readiness")
