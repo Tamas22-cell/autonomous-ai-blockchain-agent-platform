@@ -33,7 +33,28 @@ contract AgentAuthorizationTest {
     function testRejectZeroAddress() public {
         try auth.authorizeAgent(address(0)) {
             revert("Zero address accepted");
-        } catch {}
+        } catch (bytes memory reason) {
+            require(keccak256(reason) == keccak256(abi.encodeWithSelector(AgentAuthorization.InvalidAddress.selector)), "Wrong error");
+        }
+    }
+
+    function testUnauthorizedRevocation() public {
+        auth.authorizeAgent(agent);
+        ExternalCaller caller = new ExternalCaller();
+        try caller.revoke(auth, agent) {
+            revert("Unauthorized revocation accepted");
+        } catch (bytes memory reason) {
+            require(keccak256(reason) == keccak256(abi.encodeWithSelector(AgentAuthorization.Unauthorized.selector)), "Wrong error");
+        }
+        require(auth.isAuthorized(agent));
+    }
+
+    function testReauthorization() public {
+        auth.authorizeAgent(agent);
+        auth.revokeAgent(agent);
+        auth.authorizeAgent(agent);
+        require(auth.isAuthorized(agent));
+        require(auth.owner() == address(this));
     }
 
     function testUnauthorizedCaller() public {
@@ -41,13 +62,19 @@ contract AgentAuthorizationTest {
 
         try caller.authorize(auth, agent) {
             revert("Unauthorized caller accepted");
-        } catch {}
+        } catch (bytes memory reason) {
+            require(keccak256(reason) == keccak256(abi.encodeWithSelector(AgentAuthorization.Unauthorized.selector)), "Wrong error");
+        }
 
         require(!auth.isAuthorized(agent));
     }
 }
 
 contract ExternalCaller {
+    function revoke(AgentAuthorization auth, address agent) external {
+        auth.revokeAgent(agent);
+    }
+
     function authorize(
         AgentAuthorization auth,
         address agent
