@@ -1,10 +1,10 @@
 # Autonomous AI Blockchain Agent Platform
 
-**FastAPI · React / TypeScript · AI agents · Ethereum / Foundry · PostgreSQL · Redis · Docker · GitHub Actions · Render**
+**FastAPI · React / TypeScript · AI agents · Ethereum / Foundry · Neon PostgreSQL · Redis · Docker · GitHub Actions · Render**
 
 A cloud-hosted prototype for **controlled AI-agent execution** with policy enforcement, blockchain authorization, and auditable execution. Financial execution actions are **denied by default**; the platform is not an autonomous trading or transaction-signing system.
 
-> **Current milestone (2026-12-01):** Backend and frontend deployed; GitHub CI green at last verification. Local Anvil smart contract authorization verified. **Sepolia contract deployment and end-to-end cloud agent execution remain pending.** Full details: [Project status](docs/PROJECT_STATUS.md).
+> **Current milestone (2026-12-08):** Render-hosted AXIOM dashboard and backend operational. PostgreSQL migrated to Neon; both cloud agent workflows successfully executed and persisted new audit/execution records. Sepolia RPC connected and authorization contract configured. [Project status](docs/PROJECT_STATUS.md) documents verification and remaining limitations.
 
 ## Live applications
 
@@ -16,7 +16,7 @@ A cloud-hosted prototype for **controlled AI-agent execution** with policy enfor
 | Health | https://autonomous-ai-blockchain-agent-api-emau.onrender.com/health/ready |
 | GitHub Actions | https://github.com/Tamas22-cell/autonomous-ai-blockchain-agent-platform/actions |
 
-The dashboard displays infrastructure status from actual API responses. Agent calls may be denied until Sepolia on-chain authorization and agent registration are configured.
+The dashboard displays infrastructure status from actual API responses. Protected agent workflows require authentication, active registration and on-chain policy authorization. Both research and multi-agent workflows passed the cloud functional test on 2026-12-08.
 
 ## Implemented modules
 
@@ -86,7 +86,7 @@ forge build
 forge test
 ```
 
-The development chain is Anvil (`31337`). Start it from the repository root with `.\\scripts\\start-anvil.ps1`; this saves local chain state under `.local/anvil/` and deploys/authorizes the development contract on the first run. Stop it with `.\\scripts\\stop-anvil.ps1`. The state directory is ignored by Git. The **cloud** backend uses Ethereum Sepolia (`11155111`) and has **no verified deployed authorization contract** yet.
+The development chain is Anvil (`31337`). Start it from the repository root with `.\\scripts\\start-anvil.ps1`; this saves local chain state under `.local/anvil/` and deploys/authorizes the development contract on the first run. Stop it with `.\\scripts\\stop-anvil.ps1`. The state directory is ignored by Git. The **cloud** backend uses Ethereum Sepolia (`11155111`) with a deployed authorization contract. The dashboard reported a connected RPC and displayed the contract address. Full cloud wallet-signature/replay testing remains outstanding.
 
 See [Sepolia deployment runbook](docs/SEPOLIA_DEPLOY.md) before any testnet rollout.
 
@@ -98,6 +98,14 @@ See [Sepolia deployment runbook](docs/SEPOLIA_DEPLOY.md) before any testnet roll
 - GitHub Actions runs PostgreSQL/Redis services, Alembic, Python tests, Foundry build, Docker build, and frontend build on commits.
 
 **Passing CI ≠ production readiness.** The status document records outstanding integration/security checks.
+
+## Cloud storage and migration
+
+- Backend and dashboard: Render (Frankfurt).
+- Primary database: Neon PostgreSQL 18; database `agentdb` in the EU region.
+- `DATABASE_URL` is an externally managed secret (`sync: false` in `render.yaml`). Use a direct TLS connection with `options=-csearch_path%3Dpublic` appended as a URL query parameter.
+- Migration preserved all five tables, constraints, indexes and sequences. Initial counts were reconciled, including two records written before the final cutover. After cutover, both agent workflows increased audit and execution counts from four to six; the dashboard retrieved six audit records.
+- Legacy Render PostgreSQL is retained temporarily as a rollback source; its temporary external access must be revoked. Blueprint auto-sync is paused. Never commit connection URLs or database dumps.
 
 ## Repository map
 
@@ -118,6 +126,6 @@ Dockerfile
 
 Policies allow read-only analysis operations (`research`, `risk_analysis`, `read_blockchain`) and block `transfer`, `swap`, `sign_transaction`, `deploy_contract`, and `withdraw`. On-chain authorization is checked before protected agent execution.
 
-The Render deployment uses a **shared Redis instance**; separate namespacing or dedicated Redis is recommended before production. Rotate exposed credentials before broader public use. Never upload `.env`, keystores, recovery phrases, real private keys, or cloud secrets.
+The Render deployment uses a **shared Redis instance** with application-specific auth and rate-limit key namespaces. Dedicated Redis and durable session infrastructure remain recommended for production. Rotate exposed credentials before broader public use. Never upload `.env`, keystores, recovery phrases, real private keys, or cloud secrets.
 
 Documentation: [Architecture](docs/ARCHITECTURE.md) · [Project status](docs/PROJECT_STATUS.md) · [Sepolia deployment](docs/SEPOLIA_DEPLOY.md).
