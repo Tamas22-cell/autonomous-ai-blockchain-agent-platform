@@ -1,3 +1,7 @@
+[![AXIOM — Open live dashboard](e510b7f0-edfa-463d-b5d4-f97ec6addd43.png)](https://autonomous-ai-agent-dashboard.onrender.com)
+
+[**Launch live dashboard**](https://autonomous-ai-agent-dashboard.onrender.com)
+
 # Autonomous AI Blockchain Agent Platform
 
 **FastAPI · React / TypeScript · AI agents · Ethereum / Foundry · Neon PostgreSQL · Redis · Docker · GitHub Actions · Render**
